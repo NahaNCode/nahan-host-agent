@@ -57,6 +57,13 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
+	if cfg.ManageBackhaul {
+		backhaul, err := agent.New(cfg)
+		if err != nil {
+			log.Fatal(err)
+		}
+		go runBackhaul(ctx, backhaul)
+	}
 	closePlacement, e := c.StartPlacement(ctx)
 	if e != nil {
 		log.Print("local placement reporting unavailable")
@@ -74,6 +81,22 @@ func main() {
 		case <-ctx.Done():
 			return
 		case <-time.After(15 * time.Second):
+		}
+	}
+}
+
+func runBackhaul(ctx context.Context, c *agent.Client) {
+	for ctx.Err() == nil {
+		tick, cancel := context.WithTimeout(ctx, 90*time.Second)
+		err := c.TickBackhaul(tick)
+		cancel()
+		if err != nil && ctx.Err() == nil {
+			log.Printf("Backhaul: %v", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(30 * time.Second):
 		}
 	}
 }
