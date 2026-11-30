@@ -15,6 +15,7 @@ import (
 )
 
 const backhaulHelper = "/usr/local/libexec/nahan-backhaul-premium/backhaul-premium.py"
+const backhaulObserverHelper = "/usr/local/libexec/nahan-backhaul-observer/backhaul-premium.py"
 
 // BackhaulUnit is locally configured; the panel cannot choose which services to inspect.
 type BackhaulUnit struct {
@@ -60,7 +61,7 @@ type backhaulObservation struct {
 }
 
 func observeBackhaulUnit(ctx context.Context, unit BackhaulUnit) backhaulObservation {
-	out, err := exec.CommandContext(ctx, backhaulInterpreter(os.Stat), "-I", backhaulHelper,
+	out, err := exec.CommandContext(ctx, backhaulInterpreter(os.Stat), "-I", backhaulObserverHelper,
 		"observe-unit", unit.Unit, unit.Role, unit.Endpoint).Output()
 	var result struct {
 		State            string `json:"unitState"`
