@@ -19,13 +19,14 @@ import (
 const Version = "0.5.0"
 
 type Config struct {
-	ManageBackhaul  bool     `json:"manageBackhaul,omitempty"`
-	PlacementSocket string   `json:"placementSocket,omitempty"`
-	Panel           string   `json:"panel"`
-	ID              string   `json:"id"`
-	TokenFile       string   `json:"tokenFile"`
-	StateFile       string   `json:"stateFile"`
-	DirectIPs       []string `json:"directIPs,omitempty"`
+	ObserveBackhaul map[string]BackhaulUnit `json:"observeBackhaul,omitempty"`
+	ManageBackhaul  bool                    `json:"manageBackhaul,omitempty"`
+	PlacementSocket string                  `json:"placementSocket,omitempty"`
+	Panel           string                  `json:"panel"`
+	ID              string                  `json:"id"`
+	TokenFile       string                  `json:"tokenFile"`
+	StateFile       string                  `json:"stateFile"`
+	DirectIPs       []string                `json:"directIPs,omitempty"`
 }
 type Manifest struct {
 	Revision int64    `json:"revision"`

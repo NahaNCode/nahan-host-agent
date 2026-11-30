@@ -1,0 +1,10 @@
+[Unit]
+Description=Report existing Backhaul links
+
+[Timer]
+OnActiveSec=2s
+OnUnitInactiveSec=30s
+AccuracySec=2s
+
+[Install]
+WantedBy=timers.target

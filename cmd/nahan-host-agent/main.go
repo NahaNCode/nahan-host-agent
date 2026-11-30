@@ -17,6 +17,7 @@ func main() {
 	path := flag.String("config", "/etc/nahan-host-agent/config.json", "Enrollment package")
 	check := flag.Bool("check-enrollment", false, "verify enrollment only; no state or network changes")
 	checkRoute := flag.Int("check-route", 0, "with --check-enrollment: 1 or 2 verifies a specific private endpoint")
+	observeOnce := flag.Bool("observe-backhaul-once", false, "report imported Backhaul state without applying host configuration")
 	flag.Parse()
 	b, e := os.ReadFile(*path)
 	if e != nil {
@@ -29,6 +30,18 @@ func main() {
 	c, e := agent.New(cfg)
 	if e != nil {
 		log.Fatal(e)
+	}
+	if *observeOnce {
+		if *check || cfg.ManageBackhaul || len(cfg.ObserveBackhaul) == 0 {
+			log.Fatal("observation requires read-only Backhaul bindings and no management flag")
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 80*time.Second)
+		defer cancel()
+		if err := c.TickImportedBackhaul(ctx); err != nil {
+			log.Fatal(err)
+		}
+		log.Print("Backhaul observations accepted")
+		return
 	}
 	if *check {
 		ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
@@ -62,7 +75,14 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		go runBackhaul(ctx, backhaul)
+		go runBackhaul(ctx, "Backhaul management", backhaul.TickBackhaul)
+	}
+	if len(cfg.ObserveBackhaul) > 0 {
+		observer, err := agent.New(cfg)
+		if err != nil {
+			log.Fatal(err)
+		}
+		go runBackhaul(ctx, "Backhaul observation", observer.TickImportedBackhaul)
 	}
 	closePlacement, e := c.StartPlacement(ctx)
 	if e != nil {
@@ -85,13 +105,13 @@ func main() {
 	}
 }
 
-func runBackhaul(ctx context.Context, c *agent.Client) {
+func runBackhaul(ctx context.Context, name string, operation func(context.Context) error) {
 	for ctx.Err() == nil {
 		tick, cancel := context.WithTimeout(ctx, 90*time.Second)
-		err := c.TickBackhaul(tick)
+		err := operation(tick)
 		cancel()
 		if err != nil && ctx.Err() == nil {
-			log.Printf("Backhaul: %v", err)
+			log.Printf("%s: %v", name, err)
 		}
 		select {
 		case <-ctx.Done():
