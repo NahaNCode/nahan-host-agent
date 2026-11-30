@@ -66,3 +66,22 @@ func TestBackhaulRequiresOptInAndReportsObservedRevision(t *testing.T) {
 		t.Fatal("unavailable manifest triggered apply")
 	}
 }
+
+func TestBackhaulPrefersInstalledPython311(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "python3.11")
+	stat := func(candidate string) (os.FileInfo, error) {
+		if candidate != "/usr/bin/python3.11" {
+			t.Fatalf("unexpected interpreter probe: %s", candidate)
+		}
+		return os.Stat(path)
+	}
+	if got := backhaulInterpreter(stat); got != "/usr/bin/python3" {
+		t.Fatalf("missing versioned interpreter: got %s", got)
+	}
+	if err := os.WriteFile(path, nil, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if got := backhaulInterpreter(stat); got != "/usr/bin/python3.11" {
+		t.Fatalf("existing versioned interpreter: got %s", got)
+	}
+}

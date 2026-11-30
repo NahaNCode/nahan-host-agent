@@ -6,11 +6,21 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 	"os/exec"
 	"time"
 )
 
 const backhaulHelper = "/usr/local/libexec/nahan-backhaul-premium/backhaul-premium.py"
+
+func backhaulInterpreter(stat func(string) (os.FileInfo, error)) string {
+	// Hosts can install Python 3.11 alongside an older system Python.
+	const versioned = "/usr/bin/python3.11"
+	if info, err := stat(versioned); err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0111 != 0 {
+		return versioned
+	}
+	return "/usr/bin/python3"
+}
 
 type backhaulDesired struct {
 	ID       string   `json:"id"`
@@ -34,7 +44,7 @@ func applyBackhaul(ctx context.Context, desired backhaulDesired) backhaulObserva
 	if err != nil {
 		return failed
 	}
-	cmd := exec.CommandContext(ctx, "/usr/bin/python3", backhaulHelper, "reconcile", desired.ID)
+	cmd := exec.CommandContext(ctx, backhaulInterpreter(os.Stat), "-I", backhaulHelper, "reconcile", desired.ID)
 	cmd.Stdin = bytes.NewReader(input)
 	out, err := cmd.Output()
 	var result struct {
