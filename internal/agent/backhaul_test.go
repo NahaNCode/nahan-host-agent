@@ -46,7 +46,14 @@ func TestBackhaulRequiresOptInAndReportsObservedRevision(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	client := &Client{Config: Config{Panel: server.URL, ID: id, TokenFile: credential}, HTTP: server.Client()}
+	client := &Client{
+		Config: Config{Panel: server.URL, ID: id, TokenFile: credential},
+		HTTP: &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) {
+			t.Error("public route used despite explicit private control routes")
+			return nil, context.Canceled
+		})},
+		directHTTP: []*http.Client{server.Client()},
+	}
 	calls := 0
 	apply := func(_ context.Context, desired backhaulDesired) backhaulObservation {
 		calls++

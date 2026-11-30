@@ -75,6 +75,10 @@ func New(c Config) (*Client, error) {
 	return &Client{Config: c, HTTP: controlHTTP(nil), directHTTP: clients, Network: Network{ExecRunner{}}}, nil
 }
 func (c *Client) request(ctx context.Context, method, path string, body any, out any) error {
+	return c.requestOnRoutes(ctx, method, path, body, out, false)
+}
+
+func (c *Client) requestOnRoutes(ctx context.Context, method, path string, body any, out any, privateOnly bool) error {
 	token, e := os.ReadFile(c.Config.TokenFile)
 	if e != nil {
 		return errors.New("credential unavailable")
@@ -91,7 +95,14 @@ func (c *Client) request(ctx context.Context, method, path string, body any, out
 		return errors.New("invalid credential")
 	}
 	clients := append([]*http.Client{c.HTTP}, c.directHTTP...)
-	order := []int{0}
+	first := 0
+	if privateOnly {
+		if len(c.directHTTP) == 0 {
+			return errors.New("no private control route available")
+		}
+		first = 1
+	}
+	order := []int{first}
 	if c.preferred > 0 && time.Now().Before(c.primaryRetry) {
 		order = []int{c.preferred}
 	}

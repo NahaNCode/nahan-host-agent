@@ -71,7 +71,8 @@ func (c *Client) reconcileBackhaul(ctx context.Context, apply func(context.Conte
 		return nil
 	}
 	var tasks []backhaulDesired
-	if err := c.request(ctx, http.MethodGet, "/backhaul", nil, &tasks); err != nil {
+	privateOnly := len(c.directHTTP) > 0
+	if err := c.requestOnRoutes(ctx, http.MethodGet, "/backhaul", nil, &tasks, privateOnly); err != nil {
 		return err
 	}
 	var failures []error
@@ -89,8 +90,8 @@ func (c *Client) reconcileBackhaul(ctx context.Context, apply func(context.Conte
 		report := apply(step, task)
 		report.Revision = task.Revision
 		cancel()
-		if err := c.request(ctx, http.MethodPost, "/backhaul/"+task.ID+"/observation",
-			report, nil); err != nil {
+		if err := c.requestOnRoutes(ctx, http.MethodPost, "/backhaul/"+task.ID+"/observation",
+			report, nil, privateOnly); err != nil {
 			failures = append(failures, err)
 		}
 	}
